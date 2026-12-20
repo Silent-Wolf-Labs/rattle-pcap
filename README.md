@@ -4,6 +4,19 @@ An **experimental, unofficial** reader for classic pcap files, written in [Rattl
 
 It reads a whole file from memory: the header, each packet's time and lengths, and its bytes, which it borrows instead of copying. It takes both byte orders, and microseconds or nanoseconds. It doesn't decode what is in a packet, and doesn't read pcapng.
 
+## Try it
+
+You need x86-64 Linux with AVX2, and nothing else:
+
+```sh
+curl -fLO https://github.com/Silent-Wolf-Labs/rattle-pcap/releases/download/v0.1.0/pcapinfo-v0.1.0-linux-x86_64-avx2.tar.gz
+curl -fLO https://github.com/Silent-Wolf-Labs/rattle-pcap/releases/download/v0.1.0/SHA256SUMS
+sha256sum --check SHA256SUMS
+tar -xzf pcapinfo-v0.1.0-linux-x86_64-avx2.tar.gz
+cd pcapinfo-v0.1.0-linux-x86_64-avx2
+./pcapinfo < capture.pcap   # any classic pcap file of yours
+```
+
 ## What is proved
 
 For any input, `pcap::read`:
