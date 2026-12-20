@@ -1,0 +1,4 @@
+/build/
+/bazel-*
+/user.bazelrc
+/.idea/

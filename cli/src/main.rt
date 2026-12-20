@@ -1,0 +1,36 @@
+//! Prints what the header of the pcap file on standard input says.
+
+use pcap::{ByteOrder, HeaderError, Precision};
+use std::io::{self, Read};
+
+// Printing means that this can promise nothing. `pcap::file_header` has the contract.
+#[unconfined]
+fn main() -> u8 {
+    let mut input = Vec::new();
+    if io::stdin().read_to_end(&mut input).is_err() {
+        eprintln!("can't read the input");
+        return 2;
+    }
+    let header = match pcap::file_header(&input) {
+        Ok(header) => header,
+        Err(error) => {
+            let reason = match error {
+                HeaderError::Truncated => "truncated",
+                HeaderError::NotPcap => "not pcap",
+                HeaderError::UnsupportedVersion => "unsupported version",
+            };
+            println!("error: {reason}");
+            return 1;
+        }
+    };
+    let order = match header.order {
+        ByteOrder::Little => "little",
+        ByteOrder::Big => "big",
+    };
+    let precision = match header.precision {
+        Precision::Micros => "micros",
+        Precision::Nanos => "nanos",
+    };
+    println!("{order} {precision} snapshot={} link={}", header.snapshot_length, header.link);
+    0
+}

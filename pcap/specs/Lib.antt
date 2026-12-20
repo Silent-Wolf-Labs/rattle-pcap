@@ -1,0 +1,47 @@
+-- What the header of a classic pcap file means. The proofs show that the code gives exactly this,
+-- and nothing shows that this is the real format, so read it against
+-- https://datatracker.ietf.org/doc/draft-ietf-opsawg-pcap/
+from Rattle.pcap.types use
+    Big, ByteOrder, FileHeader, HeaderError, Little, Micros, Nanos, NotPcap, Precision, Truncated, UnsupportedVersion
+from RattleGenerated.Prelude use
+    Err, List, None, Ok, Option, Result, Some, cond, eqb, length, ltb, ℕ, ◌&&◌, ◌*◌, ◌+◌
+from native.List use get_or
+
+-- The byte at this place. It is 0 past the end, which `file_header` never reads.
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte input at = get_or input at 0
+
+-- The number in two bytes.
+abbrev pub half : ByteOrder → List ℕ → ℕ → ℕ
+half Little input at = byte input at + 256 * byte input (at + 1)
+half Big input at = 256 * byte input at + byte input (at + 1)
+
+-- The number in four bytes.
+abbrev pub word : ByteOrder → List ℕ → ℕ → ℕ
+word Little input at = half Little input at + 65536 * half Little input (at + 2)
+word Big input at = 65536 * half Big input at + half Big input (at + 2)
+
+-- What the first four bytes say, read in the order that they are in.
+abbrev pub format : ℕ → Option (ByteOrder × Precision)
+format magic =
+    cond (eqb magic 0xd4c3b2a1) (Some (Little, Micros))
+      (cond (eqb magic 0xa1b2c3d4) (Some (Big, Micros))
+        (cond (eqb magic 0x4d3cb2a1) (Some (Little, Nanos))
+          (cond (eqb magic 0xa1b23c4d) (Some (Big, Nanos)) None)))
+
+-- Bytes 8 to 15 are reserved, and a reader ignores them.
+abbrev pub fields : List ℕ → Option (ByteOrder × Precision) → Result FileHeader HeaderError
+fields _ None = Err NotPcap
+fields input (Some (order, precision)) =
+    cond (eqb (half order input 4) 2 && eqb (half order input 6) 4)
+      (Ok (record {
+        order = order;
+        precision = precision;
+        snapshot_length = word order input 16;
+        link = word order input 20;
+      }))
+      (Err UnsupportedVersion)
+
+abbrev pub file_header : List ℕ → Result FileHeader HeaderError
+file_header input =
+    cond (ltb (length input) 24) (Err Truncated) (fields input (format (word Big input 0)))

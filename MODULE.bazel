@@ -1,0 +1,6 @@
+"""Reads classic pcap files, with proofs."""
+
+module(name = "rattle_pcap")
+
+# user.bazelrc says where Rattle is. See README.md.
+bazel_dep(name = "rattle")

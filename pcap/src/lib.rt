@@ -1,0 +1,85 @@
+//! Reads the header of a classic pcap file. `specs/Lib.antt` says what each result means.
+
+#![targets("x86_64-linux")]
+#![total]
+
+/// The order of the bytes in the file's own numbers.
+#[derive(Clone, Copy)]
+pub enum ByteOrder {
+    Little,
+    Big,
+}
+
+/// The unit of the second half of each packet's timestamp.
+#[derive(Clone, Copy)]
+pub enum Precision {
+    Micros,
+    Nanos,
+}
+
+#[derive(Clone, Copy)]
+pub struct FileHeader {
+    pub order: ByteOrder,
+    pub precision: Precision,
+    /// The most bytes that were meant to be kept of a packet.
+    pub snapshot_length: u32,
+    /// The whole last field. Its low 16 bits are the link type, such as 1 for Ethernet.
+    pub link: u32,
+}
+
+#[derive(Clone, Copy)]
+pub enum HeaderError {
+    /// There are fewer than 24 bytes.
+    Truncated,
+    /// The first 4 bytes are none of the four magic numbers.
+    NotPcap,
+    /// The version isn't 2.4.
+    UnsupportedVersion,
+}
+
+/// Reads the first 24 bytes, and ignores the rest.
+pub fn file_header(input: &[u8]) -> Result<FileHeader, HeaderError>
+    ensures { result ≡ specs.file_header input.now }
+{
+    if input.len() < 24 {
+        return Err(HeaderError::Truncated);
+    }
+    let (order, precision) = match word(input, 0, ByteOrder::Big) {
+        0xd4c3_b2a1 => (ByteOrder::Little, Precision::Micros),
+        0xa1b2_c3d4 => (ByteOrder::Big, Precision::Micros),
+        0x4d3c_b2a1 => (ByteOrder::Little, Precision::Nanos),
+        0xa1b2_3c4d => (ByteOrder::Big, Precision::Nanos),
+        _ => return Err(HeaderError::NotPcap),
+    };
+    if half(input, 4, order) != 2 || half(input, 6, order) != 4 {
+        return Err(HeaderError::UnsupportedVersion);
+    }
+    Ok(FileHeader {
+        order,
+        precision,
+        snapshot_length: word(input, 16, order),
+        link: word(input, 20, order),
+    })
+}
+
+fn half(input: &[u8], at: usize, order: ByteOrder) -> u16
+    requires { at + 2 ≤ length input.now }
+    ensures { result ≡ specs.half order input.now at }
+{
+    let bytes = [input[at], input[at + 1]];
+    match order {
+        ByteOrder::Little => u16::from_le_bytes(bytes),
+        ByteOrder::Big => u16::from_be_bytes(bytes),
+    }
+}
+
+fn word(input: &[u8], at: usize, order: ByteOrder) -> u32
+    requires { at + 4 ≤ length input.now }
+    ensures { result ≡ specs.word order input.now at }
+{
+    let bytes = [input[at], input[at + 1], input[at + 2], input[at + 3]];
+    match order {
+        ByteOrder::Little => u32::from_le_bytes(bytes),
+        ByteOrder::Big => u32::from_be_bytes(bytes),
+    }
+}
