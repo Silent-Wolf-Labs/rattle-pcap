@@ -36,7 +36,11 @@ python3 tests/compare.py build/bin/cli/pcapinfo
 build/bin/cli/pcapinfo < capture.pcap
 ```
 
-The first build also proves Rattle's standard library, so it takes several minutes. While you edit, `bazel run //pcap:pcap.dev` checks only the library, in seconds.
+`tests/ci.sh results` does all of that with its own download of swl-rattle. The first build also proves Rattle's standard library, so it takes several minutes. While you edit, `bazel run //pcap:pcap.dev` checks only the library, in seconds.
+
+## Checks on GitHub
+
+Each push builds and proves this repository with swl-rattle's **recorded proof results** for Rattle's own logic and library. That trusts those results instead of proving them again, and takes about 2 GB of memory. Running the workflow by hand also proves them from scratch.
 
 ## License
 

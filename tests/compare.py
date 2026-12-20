@@ -70,6 +70,8 @@ def main():
                 wrong += 1
                 print(f"WRONG against capinfos: {ours!r}\n{theirs}")
         print(f"{agree} of 4 variants agree with capinfos")
+    else:
+        print("capinfos isn't installed, so nothing was compared with it")
     sys.exit(wrong != 0)
 
 
