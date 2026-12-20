@@ -1,4 +1,4 @@
-//! Reads the header of a classic pcap file. `specs/Lib.antt` says what each result means.
+//! Reads classic pcap files from memory. `specs/Lib.antt` says what each result means.
 
 #![targets("x86_64-linux")]
 #![total]
@@ -59,6 +59,87 @@ pub fn file_header(input: &[u8]) -> Result<FileHeader, HeaderError>
         precision,
         snapshot_length: word(input, 16, order),
         link: word(input, 20, order),
+    })
+}
+
+/// One packet, as the file has it.
+#[derive(Clone, Copy)]
+pub struct Packet<'a> {
+    pub seconds: u32,
+    /// Microseconds or nanoseconds, as the header's `precision` says. Nothing checks that it is below a second.
+    pub fraction: u32,
+    /// How long the packet was before any of it was cut off. Nothing checks this against `bytes`.
+    pub original_length: u32,
+    /// What was kept of it. These are the file's own bytes, and not a copy.
+    pub bytes: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+pub enum PacketError {
+    /// The file ends within the 16 bytes before a packet.
+    TruncatedHeader,
+    /// The file ends within a packet.
+    TruncatedPacket,
+}
+
+#[derive(Drop)]
+pub struct Capture<'a> {
+    pub header: FileHeader,
+    pub packets: Vec<Packet<'a>>,
+    /// What stopped the reading after those packets, if it wasn't the file's end.
+    pub problem: Option<PacketError>,
+}
+
+/// Reads a whole file. If it is cut off within a packet, this still gives the packets before that.
+pub fn read(input: &[u8]) -> Result<Capture<'_>, HeaderError>
+    ensures { result ≡ specs.read input.now }
+{
+    let header = match file_header(input) {
+        Ok(header) => header,
+        Err(error) => return Err(error),
+    };
+    let (packets, problem) = packets(&input[24..], header.order);
+    Ok(Capture {
+        header,
+        packets,
+        problem,
+    })
+}
+
+/// Reads packets up to the end of `input`, or up to the first that is cut off.
+pub fn packets(input: &[u8], order: ByteOrder) -> (Vec<Packet<'_>>, Option<PacketError>)
+    ensures { result ≡ specs.packets order input.now }
+{
+    let mut found = Vec::new();
+    let mut rest = input;
+    'scan: while !rest.is_empty() {
+        match packet(rest, order) {
+            Ok(packet) => {
+                found.push(packet);
+                rest = &rest[16 + packet.bytes.len()..];
+            }
+            Err(error) => return (found, Some(error)),
+        }
+    }
+    (found, None)
+}
+
+/// Reads the packet that `input` starts with, and ignores what follows it.
+pub fn packet(input: &[u8], order: ByteOrder) -> Result<Packet<'_>, PacketError>
+    ensures { result ≡ specs.packet order input.now }
+{
+    if input.len() < 16 {
+        return Err(PacketError::TruncatedHeader);
+    }
+    let length = word(input, 8, order) as usize;
+    if input.len() - 16 < length {
+        return Err(PacketError::TruncatedPacket);
+    }
+    Ok(Packet {
+        seconds: word(input, 0, order),
+        fraction: word(input, 4, order),
+        original_length: word(input, 12, order),
+        bytes: &input[16..16 + length],
     })
 }
 

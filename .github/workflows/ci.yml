@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Bazelisk and capinfos
+      - name: Install Bazelisk and tshark
         run: |
           mkdir "$RUNNER_TEMP/bin"
           curl -fsSL --retry 4 -o "$RUNNER_TEMP/bin/bazel" \
@@ -42,8 +42,8 @@ jobs:
           chmod 755 "$RUNNER_TEMP/bin/bazel"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends wireshark-common
-          capinfos --version | head -1
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends tshark
+          tshark --version | head -1
       - name: Build, prove and compare
         run: TOOLS="$RUNNER_TEMP/tools" tests/ci.sh "$MODE"
       - name: Show how much memory and disk is left

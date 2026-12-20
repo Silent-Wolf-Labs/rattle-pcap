@@ -1,18 +1,26 @@
-//! Prints what the header of the pcap file on standard input says.
+//! Prints the header and the packets of the pcap file on standard input. With `--hex`, also each packet's bytes.
 
-use pcap::{ByteOrder, HeaderError, Precision};
+use pcap::{ByteOrder, HeaderError, Packet, PacketError, Precision};
 use std::io::{self, Read};
 
-// Printing means that this can promise nothing. `pcap::file_header` has the contract.
+// Printing means that this can promise nothing. `pcap::read` has the contract.
 #[unconfined]
 fn main() -> u8 {
+    let mut shows_bytes = false;
+    for argument in std::env::args().skip(1) {
+        if argument != "--hex" {
+            eprintln!("usage: pcapinfo [--hex] < FILE");
+            return 2;
+        }
+        shows_bytes = true;
+    }
     let mut input = Vec::new();
     if io::stdin().read_to_end(&mut input).is_err() {
         eprintln!("can't read the input");
         return 2;
     }
-    let header = match pcap::file_header(&input) {
-        Ok(header) => header,
+    let capture = match pcap::read(&input) {
+        Ok(capture) => capture,
         Err(error) => {
             let reason = match error {
                 HeaderError::Truncated => "truncated",
@@ -23,6 +31,7 @@ fn main() -> u8 {
             return 1;
         }
     };
+    let header = capture.header;
     let order = match header.order {
         ByteOrder::Little => "little",
         ByteOrder::Big => "big",
@@ -32,5 +41,35 @@ fn main() -> u8 {
         Precision::Nanos => "nanos",
     };
     println!("{order} {precision} snapshot={} link={}", header.snapshot_length, header.link);
-    0
+    for packet in &capture.packets {
+        show(packet, header.precision, shows_bytes);
+    }
+    match capture.problem {
+        None => 0,
+        Some(error) => {
+            let reason = match error {
+                PacketError::TruncatedHeader => "truncated packet header",
+                PacketError::TruncatedPacket => "truncated packet",
+            };
+            println!("error: {reason}");
+            1
+        }
+    }
+}
+
+#[unconfined]
+fn show(packet: &Packet<'_>, precision: Precision, shows_bytes: bool) {
+    let Packet { seconds, fraction, original_length, bytes } = *packet;
+    match precision {
+        Precision::Micros => print!("{seconds}.{fraction:06}"),
+        Precision::Nanos => print!("{seconds}.{fraction:09}"),
+    }
+    print!(" captured={} original={original_length}", bytes.len());
+    if shows_bytes {
+        print!(" ");
+        for byte in bytes {
+            print!("{byte:02x}");
+        }
+    }
+    println!();
 }

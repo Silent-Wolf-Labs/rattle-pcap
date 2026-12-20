@@ -1,13 +1,17 @@
 # rattle-pcap
 
-An **experimental, unofficial** reader for classic pcap files, written in [Rattle](https://github.com/anthropics/rattle) with proofs. It is not made or endorsed by Anthropic, and it isn't for production use. So far it reads only the 24-byte file header.
+An **experimental, unofficial** reader for classic pcap files, written in [Rattle](https://github.com/anthropics/rattle) with proofs. It is not made or endorsed by Anthropic, and it isn't for production use.
+
+It reads a whole file from memory: the header, each packet's time and lengths, and its bytes, which it borrows instead of copying. It takes both byte orders, and microseconds or nanoseconds. It doesn't decode what is in a packet, and doesn't read pcapng.
 
 ## What is proved
 
-For any input, `pcap::file_header`:
+For any input, `pcap::read`:
 
 - never reads out of bounds, overflows or panics, and always finishes
-- returns exactly what [`pcap/specs/Lib.antt`](pcap/specs/Lib.antt) says, both for headers that it accepts and for errors
+- returns exactly what [`pcap/specs/Lib.antt`](pcap/specs/Lib.antt) says, for files that it accepts, that it refuses, and that are cut off
+
+The same holds of `file_header`, `packets` and `packet`, which read the parts.
 
 There is no unsafe code, axiom or unproved module in this repository.
 
@@ -15,10 +19,19 @@ There is no unsafe code, axiom or unproved module in this repository.
 
 - **That the spec is the real format.** Read it against [the pcap draft](https://datatracker.ietf.org/doc/draft-ietf-opsawg-pcap/). `tests/compare.py` looks for mistakes in it.
 - **What `pcapinfo` prints.** Its verdict only covers safety.
-- **Running out of stack.**
+- **Running out of memory or stack.** Either stops the program.
 - **Rattle itself.** It is a research preview that has not been security audited. See its `docs/THREAT_MODEL.md`.
 
-It accepts only version 2.4, so it may refuse old files that other tools read.
+It accepts only version 2.4, so it may refuse old files that other tools read. It reports odd lengths and times as the file has them, such as a packet that is longer than the file's snapshot length.
+
+## Demo
+
+```sh
+tests/ci.sh results   # builds it all, with its own download of swl-rattle
+demo/demo.sh          # PAUSE=1 waits between steps
+```
+
+It reads a good file and a hostile one. Then it deletes the check that caught the hostile one, and the build refuses the result.
 
 ## Build
 

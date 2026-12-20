@@ -1,10 +1,12 @@
--- What the header of a classic pcap file means. The proofs show that the code gives exactly this,
+-- What a classic pcap file means. The proofs show that the code gives exactly this,
 -- and nothing shows that this is the real format, so read it against
 -- https://datatracker.ietf.org/doc/draft-ietf-opsawg-pcap/
 from Rattle.pcap.types use
-    Big, ByteOrder, FileHeader, HeaderError, Little, Micros, Nanos, NotPcap, Precision, Truncated, UnsupportedVersion
+    Big, ByteOrder, Capture, FileHeader, HeaderError, Little, Micros, Nanos, NotPcap, Packet, PacketError, Precision,
+    Truncated, TruncatedHeader, TruncatedPacket, UnsupportedVersion
+from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
-    Err, List, None, Ok, Option, Result, Some, cond, eqb, length, ltb, ℕ, ◌&&◌, ◌*◌, ◌+◌
+    Err, List, None, Ok, Option, Result, Some, [], cond, drop, eqb, length, ltb, take, ℕ, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌∷◌
 from native.List use get_or
 
 -- The byte at this place. It is 0 past the end, which `file_header` never reads.
@@ -45,3 +47,45 @@ fields input (Some (order, precision)) =
 abbrev pub file_header : List ℕ → Result FileHeader HeaderError
 file_header input =
     cond (ltb (length input) 24) (Err Truncated) (fields input (format (word Big input 0)))
+
+-- The packet that these bytes start with: 16 bytes about it, and then as many as the third number says.
+abbrev pub packet : ByteOrder → List ℕ → Result Packet PacketError
+packet order input =
+    cond (ltb (length input) 16) (Err TruncatedHeader)
+      (cond (ltb (length input - 16) (word order input 8)) (Err TruncatedPacket)
+        (Ok (record {
+          seconds = word order input 0;
+          fraction = word order input 4;
+          original_length = word order input 12;
+          bytes = record { now = take (word order input 8) (drop 16 input) };
+        })))
+
+-- What follows that packet.
+abbrev pub after_packet : ByteOrder → List ℕ → List ℕ
+after_packet order input = drop (16 + word order input 8) input
+
+-- A packet goes before those that follow it, and nothing follows one that is cut off.
+abbrev pub before :
+    Result Packet PacketError → List Packet × Option PacketError → List Packet × Option PacketError
+before (Err error) _ = ([], Some error)
+before (Ok first) (more, problem) = (first ∷ more, problem)
+
+-- All packets, if there are at most `most`.
+abbrev pub up_to : (most : ℕ) → ByteOrder → List ℕ → List Packet × Option PacketError
+up_to zero _ _ = ([], None)
+up_to (suc most) order input =
+    cond (eqb (length input) 0) ([], None)
+      (before (packet order input) (up_to most order (after_packet order input)))
+
+-- Each packet takes at least 16 bytes, so there are fewer packets than bytes.
+abbrev pub packets : ByteOrder → List ℕ → List Packet × Option PacketError
+packets order input = up_to (length input) order input
+
+abbrev pub with_packets : List ℕ → Result FileHeader HeaderError → Result Capture HeaderError
+with_packets _ (Err error) = Err error
+with_packets input (Ok header) =
+    let (found, problem) = packets header.order (drop 24 input) in
+    Ok (record { header = header; packets = found; problem = problem })
+
+abbrev pub read : List ℕ → Result Capture HeaderError
+read input = with_packets input (file_header input)

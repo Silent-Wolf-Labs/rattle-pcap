@@ -1,0 +1,15 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.pcap.crate.given use packets-given
+from Rattle.pcap.specs use packets as all
+from RattleGenerated.Prelude use length, ◌++◌, ◌≡◌
+
+-- What was found, and then what is in the rest, is all that there is.
+abbrev pub packets {𝓁} : packets-given {𝓁, _}
+packets = record {
+  scan = λ now.
+    (now.found ++ (all now.order now.rest.now).0 , (all now.order now.rest.now).1)
+      ≡ all now.args.order now.args.input.now;
+  scan-measure = λ now. length now.rest;
+}

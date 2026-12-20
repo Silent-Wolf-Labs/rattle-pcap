@@ -1,4 +1,55 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.pcap.crate.needs use packets-scan-preserved-goal
+from Rattle.pcap.specs use after_packet, before, packet, up_to, word
+from Rattle.pcap.specs use packets as all
+from Rattle.pcap.types use ByteOrder, Packet
+from RattleGenerated.Prelude use List, Ok, [], drop, length, refl, take, ℕ, ◌+◌, ◌++◌, ◌-◌, ◌≡◌, ◌≤◌, ◌∷◌
+from native.List use length-drop, length-take_of_le
+from std.List use append-nil, append_assoc
+from std.Path use ap, ◌∙◌
+
+pub ruleset default_tactic = (with_elements, append-nil, append_assoc)
+
+-- Any limits that are no less than the number of bytes give the same packets.
+pub same_up_to :
+    (m n : ℕ) (order : ByteOrder) (input : List ℕ)
+    → length input ≤ m → length input ≤ n → up_to m order input ≡ up_to n order input
+same_up_to zero zero order input _ _ = refl
+same_up_to zero (suc n) order input small _ = grind_qf
+same_up_to (suc m) zero order input _ small = grind_qf
+same_up_to (suc m) (suc n) order input one other =
+    grind (length-drop, same_up_to m n order (after_packet order input))
+
+-- A packet that was read fits, and its length is the one that the file gives.
+pub fits :
+    (order : ByteOrder) (input : List ℕ) (first : Packet) → packet order input ≡ Ok first
+    → (16 + word order input 8 ≤ length input) × (length first.bytes.now ≡ word order input 8)
+fits order input first is =
+    let inside : 16 + word order input 8 ≤ length input = grind_qf in
+    let kept : first.bytes.now ≡ take (word order input 8) (drop 16 input) = grind_qf in
+    let room : word order input 8 ≤ length (drop 16 input) = grind (length-drop, inside) in
+    (inside , ap length kept ∙ length-take_of_le (word order input 8) (drop 16 input) room)
+
+-- So it comes before what is found in the bytes after it.
+pub first_of :
+    (most : ℕ) (order : ByteOrder) (input : List ℕ) (first : Packet)
+    → packet order input ≡ Ok first → length input ≤ most
+    → up_to most order input ≡ before (Ok first) (all order (after_packet order input))
+first_of zero order input first is small = grind (fits order input first is)
+first_of (suc most) order input first is small =
+    grind (fits order input first is, length-drop,
+      same_up_to most (length (after_packet order input)) order (after_packet order input))
+
+pub packets-scan-preserved {𝓁} : packets-scan-preserved-goal {𝓁}
+packets-scan-preserved known =
+    let order = known.args.order in
+    let rest = known.scan.rest.now in
+    let first = known.in-Ok.field-0 in
+    let is : packet order rest ≡ Ok first = grind_qf only (known.packet.ensures.value, known.in-Ok.is) in
+    let next = first_of (length rest) order rest first is omega in
+    let long = (fits order rest first is).1 in
+    grind (next, long, append_assoc)
