@@ -48,10 +48,10 @@ It reads a good file and a hostile one. Then it deletes the check that caught th
 
 ## Build
 
-You need x86-64 Linux with AVX2, 16 GiB of memory, gcc, Bazelisk installed as `bazel`, and [swl-rattle v0.1.1](https://github.com/Silent-Wolf-Labs/swl-rattle/releases/tag/v0.1.1). Say where you installed that, in a file named `user.bazelrc`:
+You need x86-64 Linux with AVX2, 16 GiB of memory, gcc, Bazelisk installed as `bazel`, and [swl-rattle v0.1.2](https://github.com/Silent-Wolf-Labs/swl-rattle/releases/tag/v0.1.2). Say where you installed that, in a file named `user.bazelrc`:
 
 ```
-common --override_module=rattle=/home/you/.local/opt/swl-rattle-v0.1.1-linux-x86_64-avx2/rattle
+common --override_module=rattle=/home/you/.local/opt/swl-rattle-v0.1.2-linux-x86_64-avx2/rattle
 ```
 
 Then:
