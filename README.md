@@ -1,5 +1,7 @@
 # rattle-pcap
 
+[![rattle.run](https://rattle.run/badge/Silent-Wolf-Labs/rattle-pcap.svg)](https://rattle.run/Silent-Wolf-Labs/rattle-pcap)
+
 An **experimental, unofficial** reader for classic pcap files, written in [Rattle](https://github.com/anthropics/rattle) with proofs. It is not made or endorsed by Anthropic, and it isn't for production use.
 
 It reads a whole file from memory: the header, each packet's time and lengths, and its bytes, which it borrows instead of copying. It takes both byte orders, and microseconds or nanoseconds. It doesn't decode what is in a packet, and doesn't read pcapng.
